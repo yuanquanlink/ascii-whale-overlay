@@ -1,75 +1,190 @@
-# DSH ASCII 鲸鱼氛围层 — 第三版：恢复锐利质感 + 局部文字避让
+<div align="center">
 
-## 本轮结论
+# DSH ASCII 鲸鱼氛围层
 
-按你的决定执行了“精细修复”，没有重做整体方案：
+**在 DeepSeek Harness 界面上保留锐利的深蓝 ASCII 鲸鱼，只在真实文字背后局部减淡，阅读不受影响。**
 
-1. **恢复上一版鲸鱼的锐利质感**：撤销全局 blur、撤销面板透明度/白化覆盖、恢复前景合成方式与深蓝色对比；
-2. **只新增局部避让**：鲸鱼保持完整强度游过整个界面，只在真实文字字形、图标、按钮/输入控件位置，
-   用带羽化的局部 Alpha 蒙版把鲸鱼擦淡到原强度的 ~14%；
-3. 尺寸、数量、速度保持上一轮不变（`size 1.12`、3 条、`speed 0.55`）。
+[English](README.md) · [简体中文](README.zh-CN.md)
 
-## 一、恢复了什么（对照上一轮差异）
+[![Release](https://img.shields.io/github/v/release/yuanquanlink/ascii-whale-overlay?style=for-the-badge&color=2563eb)](https://github.com/yuanquanlink/ascii-whale-overlay/releases/tag/v3.0.0)
+[![Stars](https://img.shields.io/github/stars/yuanquanlink/ascii-whale-overlay?style=for-the-badge&color=f59e0b)](https://github.com/yuanquanlink/ascii-whale-overlay/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3-3776ab?style=for-the-badge&logo=python&logoColor=white)](patch-ascii-whales.py)
 
-| 项 | 上一轮（发灰版） | 本轮（恢复） |
+[效果预览](#preview) · [功能](#features) · [工作原理](#how-it-works) · [安装](#install) · [调参](#tuning) · [回滚](#rollback) · [已知限制](#limitations) · [许可](#license) · [更新日志](CHANGELOG.zh-CN.md)
+
+</div>
+
+本仓库是给已安装的 [`dsh-ascii-whales`](https://github.com/Chael-Chael/dsh-ascii-whales) 插件打的**本机补丁**。`patch-ascii-whales.py` 会改写该插件的 `lib/client.js`：鲸鱼继续以完整强度游过前景，同时用带羽化的 Canvas 2D 蒙版，只在真实字形、图标和小型控件处降低不透明度。
+
+当前版本：**v3.0.0**。版本记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
+
+---
+
+<a id="preview"></a>
+## 效果预览
+
+下面两张都是 DSH 桌面端的真实运行截图，文件已放在本仓库的 `assets/` 目录。
+
+![深色对话页：深蓝 ASCII 鲸鱼游过会话区域，正文仍然可读](assets/final-whale.png)
+
+*深色主题、对话视图。空白处鲸鱼保持完整字符网格；鲸身穿过消息时，文字仍然可读。*
+
+![浅色插件页：三条 ASCII 鲸鱼游过插件列表](assets/plugin-page-whales.png)
+
+*浅色主题、插件页。三条鲸鱼穿过侧边栏和插件列表。面板保持不透明，ASCII 网格保持锐利。*
+
+作者本机还做过这些核对：15 秒桌面录屏、聊天区静帧、蒙版放大检查、设置面板打开时的游动。这些额外材料留在作者电脑上；公开仓库只提供上面两张图。
+
+---
+
+<a id="features"></a>
+## 功能
+
+- **前景锐利鲸鱼。** 画布位于界面上方（`z-index: 2147483000`），使用 `mix-blend-mode: multiply` 和更深的蓝色（`#17316f`）。面板和主题 token 保持 DSH 原样。
+- **局部文字避让。** 空白处鲸鱼保持 100% 强度。真实文字字形、小 SVG 图标和小型控件背后，不透明度降到约 **14%**。
+- **按布局重建蒙版。** 在 `resize`、滚动停止 320 ms 后、DOM 变更停止 1200 ms 后重建。动画帧只合成已经算好的蒙版。
+- **数量、尺寸、速度与上一轮相同。** 3 条、`size 1.12`、`speed 0.55`。
+- **可以撤回。** 用备份覆盖 `client.js`，或在 设置 → 插件 里关闭 `dsh-ascii-whales`。
+
+| 设置 | v3 默认值 |
+| --- | --- |
+| 数量 / 大小 / 速度 | `3` 条 · `size 1.12` · `speed 0.55` |
+| 颜色 | `#17316f` |
+| 前景混合 | `mix-blend-mode: multiply` |
+| 局部避让强度 | `0.86`（文字处剩余约 14%） |
+| 羽化 | `blur(7px)` |
+| SVG 图标面积上限 | `9000 px²` |
+| 小型控件面积上限 | `24000 px²` |
+
+相对更早的发灰试验稿，v3 恢复了这些行为：
+
+| 项 | 发灰试验稿 | v3 |
 | --- | --- | --- |
-| 画布位置 | 主背景层 `z-index:0` + UI 半透明 | **前景层 `z-index:2147483000`**，鲸鱼直接可见 |
-| 画布效果 | `filter:blur(2px)` + 面板 alpha | **无 blur**；恢复 `mix-blend-mode:multiply` + `brightness(.72) contrast(1.28) saturate(1.15)` |
-| UI 面板 | token 覆盖成半透明白，整体偏蓝发灰 | **全部移除**，恢复 DSH 原始浅色面板 |
-| 主题 token | `--dsw-alias-bg-*` / `--dsw-specific-*` 被覆盖 | 不再改任何主题 token |
-| 尺寸/数量/速度 | — | 保持不变（不改） |
+| 画布位置 | 主背景层 `z-index: 0`，UI 半透明 | 前景层，鲸鱼直接可见 |
+| 画布效果 | `filter: blur(2px)` 加面板透明 | 画布保持锐利；恢复 multiply 与深蓝对比 |
+| UI 面板 | 主题 token 被改成半透明白 | 全部撤回，恢复 DSH 原来的浅色面板 |
+| 主题 token | `--dsw-alias-bg-*` / `--dsw-specific-*` 被覆盖 | 主题 token 保持原样 |
 
-因此鲸鱼重新是：**清晰、锐利、深蓝色、字符网格完整、无模糊边缘**。
+---
 
-## 二、新增的局部避让（唯一新功能）
+<a id="how-it-works"></a>
+## 工作原理
 
-实现方式（Canvas 2D + 离屏蒙版，不逐帧扫 DOM）：
+`patch-ascii-whales.py` 读取插件原始 `client.js` 的备份，按固定字符串做替换，再写回已安装文件。每条替换必须**恰好匹配一次**，否则脚本退出且不写文件。
 
-1. **保护区域收集**（只在布局变化时执行）：
-   - `TreeWalker` 遍历文本节点，用 `Range.getClientRects()` 取**真实字形矩形**（不是整块面板）；
-   - 所有 `svg` 图标矩形（面积上限 9000 px²）；
-   - 小型交互控件矩形：`button / [role=button] / [role=switch] / [role=checkbox] / [role=tab] /
-     [role=menuitem] / input / textarea / select / a[href] / [contenteditable]`，
-     面积上限 24000 px²（避免整行大按钮被整块挖空）。
-2. **蒙版生成**：在离屏 canvas 上把这些矩形填白，`ctx.filter = blur(7px)` 羽化边缘，避免矩形硬边；
-3. **应用**：每帧鲸鱼画完（`drawSharks` 之后）用 `destination-out` + `globalAlpha 0.86`
-   把蒙版盖到主 canvas 上 —— 文字/图标处鲸鱼只剩约 14% 不透明度，其它地方保持 100%；
-4. **触发更新**：`resize`、`scroll`（停止 320ms 后）、`MutationObserver`（停止 1200ms 后）才重建蒙版，
-   动画帧内只做一次全屏 `drawImage`，不扫描 DOM；
-5. 保护范围是**局部**的：侧边栏、对话区、状态栏本身不会被整体遮白；鲸鱼继续穿过整个软件界面。
+注入的保护逻辑是一层轻量离屏 Alpha 蒙版：
 
-参数（在 `D:\dsh\tools\patch-ascii-whales.py` 顶部可调）：
-- `PROTECT.strength = 0.86` → 文字处剩余 14%（需求 10%–20%）；
-- 羽化 `blur(7px)`；
-- 文字/图标/控件选择器与面积阈值。
+1. **收集保护区域**（只在布局变化时执行）：
+   - 用 `TreeWalker` 遍历文本节点，再用 `Range.getClientRects()` 取真实字形矩形
+   - 纳入面积不超过 `9000 px²` 的 `svg` 图标
+   - 纳入面积不超过 `24000 px²` 的小型交互控件（`button`、`input`、`a[href]` 等），避免整行大按钮被整块挖空
+2. **生成蒙版**：把这些矩形画到离屏 canvas，再用 `blur(7px)` 羽化边缘。
+3. **每帧合成一次**：鲸鱼画完后，用 `destination-out` 和 `globalAlpha = 0.86` 盖上蒙版。
+4. **保护范围保持局部。** 侧边栏、对话区、状态栏本身不会被整体遮白；鲸鱼继续穿过整个窗口。
 
-## 三、验证材料
+补丁还会：
 
-- **15 秒实机录屏**：`D:\dsh\rec\ascii-whales-15s.mp4`（2560×1600，10 fps；录制时正好切到了设置面板，属真实使用）
-- **参考视频 00:39 对照**：`D:\dsh\shots\compare-final.png`
-- **聊天区鲸鱼穿过文字的真实帧**：`D:\dsh\shots\pre-record.png`、`D:\dsh\shots\win2.png`
-- **局部蒙版放大检查（文字清晰、鲸鱼在字间保留）**：`D:\dsh\shots\mask-zoom2.png`
-- **侧边栏/插件页**：`D:\dsh\shots\crisp2-plugins.png`
-- **设置面板**：录屏中后段（设置弹窗打开时，鲸鱼仍在弹窗外围正常游动）
+- 把鲸鱼画布从聊天背景层挪到固定前景层
+- 让鲸鱼在空白新对话页之外也保持活动
+- 把画布挂到 `document.body`
+- 恢复深蓝默认值，并清掉早期试验留下的毛玻璃和主题 token 覆盖
 
-## 四、取舍与已知限制
+---
 
-- 为了让文字永远清晰，文字/图标处鲸鱼会被局部擦淡到 14%，这是**局部的**，不会让整条鲸鱼变浅；
-- 蒙版在布局变化后重建：快速滚动或弹窗动画期间可能有最多 ~300ms 的旧蒙版延迟，
-  之后自动追上；若需要更即时可把 scroll debounce 降到 120ms；
-- 全屏 canvas + 每帧一次蒙版合成，实测约 1 个 CPU 核心（24 核 ~4.5%）；后台标签页暂停。
+<a id="install"></a>
+## 安装
 
-## 五、回滚与调参
+本补丁仅限**本机个人使用**。应用前请先阅读 [许可](#license)。
 
-- 恢复锐利/避让强度：改 `patch-ascii-whales.py` 后重跑：
-  - 更清晰 = 降低 `strength`（如 0.80，剩 20%）或减小羽化；
-  - 更保护文字 = 提高 `strength`（如 0.90，剩 10%）。
-- 还原原始插件：`copy D:\dsh\patches\ascii-whales-client.orig.js` 覆盖
-  `node_modules/dsh-ascii-whales/lib/client.js`；
-- 停用/卸载：设置 → 插件里的 `dsh-ascii-whales`；
-- 主题仍为浅色（profile `ui-theme` 补丁，备份 `.bak-whales`），如要回深色自行切换即可。
+### 环境要求
 
-## 六、许可
+- 已安装 [`dsh-ascii-whales`](https://github.com/Chael-Chael/dsh-ascii-whales) 的 DeepSeek Harness（DSH）
+- Python 3
+- 对已安装插件文件 `.../dsh-ascii-whales/lib/client.js` 的写权限
 
-`dsh-ascii-whales` 集成部分 MIT；动画引擎 vendor 自 `stackedlol/ascii-sharks`，上游快照无独立
-LICENSE，**仅本机个人使用，不要二次分发**。
+请先装好上游插件。桌面版通过客户端插件管理安装。Web profile 可以使用：
+
+```sh
+dsh plugin --profile web add dsh-ascii-whales
+```
+
+把 `web` 换成你的 profile 名，然后重启该 DSH 实例。
+
+### 应用补丁
+
+1. 克隆本仓库，打开 `patch-ascii-whales.py`。
+2. 把文件顶部的两个路径常量改成**你自己电脑**上的路径：
+   - `installed`：插件当前正在使用的 `lib/client.js`
+   - `orig`：打补丁**之前**备份出来的同一份原始文件
+3. 把当前的 `client.js` 复制到你为 `orig` 选定的备份路径。
+4. 在仓库根目录运行：
+
+```sh
+python patch-ascii-whales.py
+```
+
+成功时脚本会打印 `patched` 和输出路径。如果打印 `REPLACEMENT COUNT` 后退出，说明当前安装的插件构建与本补丁要匹配的字符串不一致。请从备份还原，并停止继续打补丁。
+
+5. 重启 DSH，确认鲸鱼清晰、呈深蓝色，并且文字背后仍然可读。
+
+仓库里发布的脚本仍写着作者本机路径。这些路径在其他电脑上不存在，所以第 2 步必须做。
+
+`client.js` 的常见位置（以你的实际安装为准）：
+
+- 桌面 profile：`<用户主目录>/.dsh/profiles/desktop/node_modules/dsh-ascii-whales/lib/client.js`
+- Web profile：`<用户主目录>/.dsh/profiles/<profile>/node_modules/dsh-ascii-whales/lib/client.js`
+
+---
+
+<a id="tuning"></a>
+## 调参
+
+修改 `patch-ascii-whales.py` 后，对着**原始备份**重新运行（`orig` 必须仍是未打补丁的文件）：
+
+- 文字背后的鲸鱼更清楚：降低 `PROTECT.strength`（例如 `0.80`，剩余约 20%），或减小羽化
+- 更保护文字：提高 `PROTECT.strength`（例如 `0.90`，剩余约 10%）
+- 滚动后蒙版更快跟上：把滚动防抖从 `320` ms 降到接近 `120` ms
+
+数量、大小、速度写在补丁后的 `defaults` 对象里（`count: 3`、`size: 1.12`、`speed: 0.55`）。
+
+---
+
+<a id="rollback"></a>
+## 回滚
+
+1. 用备份文件（`orig`）覆盖已安装的 `lib/client.js`。
+2. 重启 DSH。
+
+也可以这样关掉效果：
+
+- 在 **设置 → 插件** 里关闭 `dsh-ascii-whales`
+- 用当初安装它的插件管理器卸载
+
+如果更早还单独打过本机主题补丁，请另行恢复主题。本氛围层本身不改主题 token。
+
+---
+
+<a id="limitations"></a>
+## 已知限制
+
+- 避让是**局部**的。鲸鱼只在受保护的字形、图标和小型控件背后降到约 14%，其余部分仍保持完整强度。
+- 布局变化后，快速滚动或弹窗动画期间，旧蒙版最多可能停留约 **300 ms**，随后会自动追上。
+- 全屏 canvas 加每帧一次蒙版合成，作者在 24 核机器上实测约占 **1 个 CPU 核心**（约 4.5%）。后台标签页会暂停动画，这一点跟随上游插件。
+- 脚本按编写时所针对的插件构建做精确字符串匹配。之后的 `dsh-ascii-whales` 版本可能导致替换失败。
+- 本仓库公开的验证材料是 `assets/` 里的两张截图。额外的本机录屏和放大检查已在上文说明，不随仓库分发。
+- 这是对已安装插件文件的补丁，不是单独打包的 DSH 插件。
+
+---
+
+<a id="license"></a>
+## 许可与上游来源
+
+本仓库中的集成说明和补丁脚本按 [MIT 许可证](LICENSE) 发布。
+
+`dsh-ascii-whales` 的动画引擎 vendor 自 [`stackedlol/ascii-sharks`](https://github.com/stackedlol/ascii-sharks)。该插件使用的上游快照**没有独立 LICENSE 文件**。**仅限本机个人使用。不要二次分发动画引擎或其素材，也不要把这些素材做成展示页素材。**
+
+上游插件：[Chael-Chael/dsh-ascii-whales](https://github.com/Chael-Chael/dsh-ascii-whales)。  
+动画来源：[stackedlol/ascii-sharks](https://github.com/stackedlol/ascii-sharks)。
+
+另见：[English README](README.md) · [更新日志](CHANGELOG.zh-CN.md)
