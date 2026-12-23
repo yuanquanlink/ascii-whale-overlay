@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3-3776ab?style=for-the-badge&logo=python&logoColor=white)](patch-ascii-whales.py)
 
-[效果预览](#preview) · [功能](#features) · [工作原理](#how-it-works) · [安装](#install) · [调参](#tuning) · [回滚](#rollback) · [已知限制](#limitations) · [许可](#license) · [更新日志](CHANGELOG.zh-CN.md)
+[效果预览](#preview) · [功能](#features) · [工作原理](#how-it-works) · [安装](#install) · [调参](#tuning) · [回滚](#rollback) · [已知限制](#limitations) · [开发历程](#history) · [许可](#license) · [更新日志](CHANGELOG.zh-CN.md)
 
 </div>
 
@@ -174,6 +174,18 @@ python patch-ascii-whales.py
 - 脚本按编写时所针对的插件构建做精确字符串匹配。之后的 `dsh-ascii-whales` 版本可能导致替换失败。
 - 本仓库公开的验证材料是 `assets/` 里的两张截图。额外的本机录屏和放大检查已在上文说明，不随仓库分发。
 - 这是对已安装插件文件的补丁，不是单独打包的 DSH 插件。
+
+---
+
+<a id="history"></a>
+## 开发历程
+
+这个补丁从 2026-11-07 晚上开始，先后尝试了像素鲸鱼、ASCII 鲸鱼对照参考效果和一次发灰的毛玻璃试验，最后在 11-08 凌晨定稿为第三版：恢复锐利的深蓝鲸鱼，只在真实文字背后局部减淡。2026-12-22 以 v3.0.0 公开发布。
+
+- [逐阶段开发历程](docs/development-history.md)
+- [局部文字避让蒙版设计](docs/design/local-text-protection-mask.md)
+- [验证记录](docs/verification/verification-notes.md)
+- 小部分：[锐利前景渲染的恢复](docs/parts/crisp-foreground-rendering.md) · [对照参考效果的检查方法](docs/parts/reference-comparison-method.md)
 
 ---
 

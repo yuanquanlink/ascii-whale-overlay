@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3-3776ab?style=for-the-badge&logo=python&logoColor=white)](patch-ascii-whales.py)
 
-[Preview](#preview) · [Features](#features) · [How it works](#how-it-works) · [Install](#install) · [Tuning](#tuning) · [Rollback](#rollback) · [Limitations](#limitations) · [License](#license) · [Changelog](CHANGELOG.md)
+[Preview](#preview) · [Features](#features) · [How it works](#how-it-works) · [Install](#install) · [Tuning](#tuning) · [Rollback](#rollback) · [Limitations](#limitations) · [Development history](#history) · [License](#license) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -174,6 +174,15 @@ If a separate local theme patch was applied earlier, restore that theme independ
 - The script matches exact source strings from the plugin build it was written against. A later `dsh-ascii-whales` release can make those replacements fail.
 - Public verification in this repository is the two screenshots in `assets/`. Extra local recordings and zoom checks are described above and are not redistributed here.
 - This is a file patch on an installed plugin, not a separately packaged DSH plugin.
+
+---
+
+<a id="history"></a>
+## Development history
+
+Development started on the evening of 2026-11-07 and went through a pixel whale plugin, matching the ASCII whales against reference frames, and a frosted-glass trial that made the whales look washed out. The third version was finalized early on 2026-11-08: it restored the crisp deep-blue whales and added a local mask that fades them only behind real text. It was published as v3.0.0 on 2026-12-22. The history documents are in Chinese.
+
+- [Development history](docs/development-history.md)
 
 ---
 
